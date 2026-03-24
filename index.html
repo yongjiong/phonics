@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Phonics · 自然拼读</title>
+<!-- Privacy: No API key is hardcoded. Key is stored only in browser localStorage, never sent anywhere except Alibaba DashScope API. Safe to publish on GitHub. -->
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f5f6f8;--surface:#ffffff;--border:#e4e7ec;--border2:#d0d5dd;
+  --ink:#101828;--sub:#475467;--muted:#98a2b3;
+  --blue:#2563eb;--blue-light:#eff6ff;
+  --teal:#0d9488;--sage:#4d7c6f;--amber:#b45309;--violet:#6d28d9;--rose:#be185d;
+  --shadow-xs:0 1px 3px rgba(16,24,40,.06),0 1px 2px rgba(16,24,40,.04);
+  --shadow-s:0 2px 8px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.04);
+  --r:10px;--r-s:6px;--r-xs:4px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;font-size:14px}
+
+/* nav */
+nav{background:var(--surface);border-bottom:1px solid var(--border);padding:0 28px;height:52px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:200}
+.logo{font-family:'Lora',serif;font-size:1.1rem;color:var(--ink);letter-spacing:.2px;display:flex;align-items:center;gap:10px}
+.logo-sub{font-family:'Inter',sans-serif;font-size:.72rem;color:var(--muted);font-weight:400;border-left:1px solid var(--border);padding-left:10px;letter-spacing:.5px;text-transform:uppercase}
+.nav-right{display:flex;align-items:center;gap:6px}
+.nav-btn{background:none;border:1px solid var(--border);border-radius:var(--r-s);padding:5px 11px;font-size:.78rem;color:var(--sub);cursor:pointer;font-family:'Inter',sans-serif;font-weight:500;transition:all .15s;display:flex;align-items:center;gap:5px}
+.nav-btn:hover{background:var(--bg);border-color:var(--border2);color:var(--ink)}
+.toggle-arrow{display:inline-block;transition:transform .25s;font-size:.7rem}
+.toggle-arrow.open{transform:rotate(180deg)}
+
+/* key drawer */
+#key-drawer{background:#fafafa;border-bottom:1px solid var(--border);overflow:hidden;max-height:0;transition:max-height .28s ease}
+#key-drawer.open{max-height:52px}
+.key-inner{height:52px;padding:0 28px;display:flex;align-items:center;gap:10px;max-width:600px}
+#api-key-input{width:280px;border:1px solid var(--border2);border-radius:var(--r-s);padding:6px 11px;font-size:.82rem;font-family:monospace;letter-spacing:.5px;background:var(--surface);outline:none;color:var(--ink);transition:border-color .2s}
+#api-key-input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(37,99,235,.08)}
+.btn-sm{background:var(--blue);color:#fff;border:none;border-radius:var(--r-s);padding:6px 14px;font-size:.78rem;font-weight:600;font-family:'Inter',sans-serif;cursor:pointer;transition:opacity .15s;white-space:nowrap}
+.btn-sm:hover{opacity:.88}
+#key-hint{font-size:.75rem;color:var(--teal);font-weight:500;min-width:60px}
+
+/* main */
+main{max-width:740px;margin:0 auto;padding:32px 24px 100px}
+
+/* search */
+.search-wrap{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--r);display:flex;align-items:center;padding:5px 5px 5px 18px;box-shadow:var(--shadow-xs);margin-bottom:24px;transition:border-color .2s,box-shadow .2s}
+.search-wrap:focus-within{border-color:var(--blue);box-shadow:0 0 0 4px rgba(37,99,235,.07),var(--shadow-xs)}
+#word-input{flex:1;border:none;outline:none;font-family:'Lora',serif;font-size:1.7rem;color:var(--ink);background:transparent;letter-spacing:1px}
+#word-input::placeholder{color:#d0d5dd;font-size:1.3rem;font-style:italic}
+#analyze-btn{background:var(--blue);color:#fff;border:none;border-radius:var(--r-s);padding:9px 20px;font-size:.85rem;font-weight:600;font-family:'Inter',sans-serif;cursor:pointer;white-space:nowrap;transition:background .15s,transform .1s;flex-shrink:0}
+#analyze-btn:hover{background:#1d4ed8}
+#analyze-btn:active{transform:scale(.97)}
+#analyze-btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+
+/* status */
+#loading{text-align:center;padding:36px;color:var(--muted);font-size:.88rem;display:none}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--blue);border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;margin-right:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+#error-msg{color:#991b1b;background:#fef2f2;border:1px solid #fecaca;border-radius:var(--r-s);padding:10px 14px;font-size:.84rem;display:none;margin-bottom:16px;font-weight:500}
+
+/* IPA panel toggle row */
+.panel-toggle-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.divider{flex:1;height:1px;background:var(--border)}
+
+/* IPA panel */
+#ipa-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;max-height:0;transition:max-height .4s ease,margin .3s;margin-bottom:0}
+#ipa-panel.open{max-height:1400px;margin-bottom:24px}
+.ipa-inner{padding:20px 22px 18px}
+.ipa-tabs{display:flex;gap:4px;margin-bottom:18px;background:var(--bg);border-radius:var(--r-s);padding:3px;width:fit-content}
+.ipa-tab{background:none;border:none;border-radius:var(--r-xs);padding:5px 16px;font-size:.78rem;font-weight:500;color:var(--sub);cursor:pointer;font-family:'Inter',sans-serif;transition:all .15s}
+.ipa-tab:hover{color:var(--ink)}
+.ipa-tab.active{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:var(--shadow-xs)}
+.ipa-section{display:none}
+.ipa-section.active{display:flex;flex-direction:column;gap:18px}
+.ipa-group-title{font-size:.68rem;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.ipa-group-sub{font-size:.7rem;color:var(--muted);font-weight:400;font-style:italic;margin-left:6px;letter-spacing:0;text-transform:none}
+.ipa-row{display:flex;flex-wrap:wrap;gap:6px}
+.ipa-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:var(--bg);border:1px solid var(--border);border-radius:var(--r-s);padding:8px 10px;cursor:pointer;transition:all .15s;min-width:52px}
+.ipa-btn:hover{background:var(--surface);border-color:var(--border2);box-shadow:var(--shadow-xs);transform:translateY(-1px)}
+.ipa-btn.playing{border-color:var(--blue);background:var(--blue-light);animation:blink .3s ease}
+@keyframes blink{0%{opacity:1}50%{opacity:.6}100%{opacity:1}}
+.ipa-sym{font-size:1.05rem;font-weight:600;color:var(--ink);line-height:1.2;font-family:'Lora',serif}
+.ipa-eg{font-size:.64rem;color:var(--muted);font-style:italic;letter-spacing:.2px}
+.ipa-badge{font-size:.55rem;font-weight:700;letter-spacing:.6px;text-transform:uppercase;padding:1px 5px;border-radius:3px;margin-top:2px}
+.badge-v{background:#f0fdf4;color:#166534}
+.badge-u{background:#fef9ee;color:#92400e}
+/* category color accents */
+.v-long  .ipa-sym{color:#0d9488}
+.v-short .ipa-sym{color:#2563eb}
+.v-close .ipa-sym{color:#7c3aed}
+.v-centr .ipa-sym{color:#be185d}
+.c-plos  .ipa-sym{color:#b45309}
+.c-fric  .ipa-sym{color:#065f46}
+.c-affix .ipa-sym{color:#1e40af}
+.c-nasal .ipa-sym{color:#6b21a8}
+.c-later .ipa-sym{color:#9f1239}
+.ipa-note{font-size:.74rem;color:var(--muted);margin-top:4px;line-height:1.7;padding:10px 14px;background:var(--bg);border-radius:var(--r-s);border-left:3px solid var(--border2)}
+
+/* result */
+#result{display:none;flex-direction:column;gap:20px}
+.word-header{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:20px 22px;box-shadow:var(--shadow-xs);display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.wh-main{display:flex;align-items:baseline;gap:12px;flex:1;flex-wrap:wrap}
+.w-word{font-family:'Lora',serif;font-size:2.4rem;color:var(--ink);letter-spacing:1px;line-height:1}
+.w-ipa{font-size:.95rem;color:var(--sub);letter-spacing:.3px;font-weight:400}
+.w-cn{font-size:.82rem;color:var(--sub);background:var(--bg);border:1px solid var(--border);border-radius:20px;padding:3px 12px;font-weight:500}
+#play-full-btn{flex-shrink:0;background:none;border:1.5px solid var(--blue);color:var(--blue);border-radius:20px;padding:6px 16px;font-size:.8rem;font-weight:600;font-family:'Inter',sans-serif;cursor:pointer;display:flex;align-items:center;gap:5px;transition:all .15s}
+#play-full-btn:hover{background:var(--blue);color:#fff}
+#play-full-btn.playing{background:var(--blue);color:#fff;animation:pulse .6s ease infinite alternate}
+@keyframes pulse{from{box-shadow:0 0 0 0 rgba(37,99,235,.25)}to{box-shadow:0 0 0 8px rgba(37,99,235,0)}}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:20px 22px;box-shadow:var(--shadow-xs)}
+.sec-label{font-size:.68rem;font-weight:600;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);margin-bottom:14px}
+
+/* phoneme blocks */
+#phonemes-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.ph-block{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;transition:transform .15s}
+.ph-block:not(.silent):hover{transform:translateY(-3px)}
+.ph-block.silent{cursor:default;opacity:.35}
+.ph-chip{font-family:'Lora',serif;font-size:1.35rem;line-height:1;padding:9px 12px;border-radius:var(--r-s);min-width:44px;text-align:center;border:1.5px solid;transition:box-shadow .15s;position:relative}
+.ph-block.silent .ph-chip{background:#f9fafb!important;border-color:#e4e7ec!important;color:#9ba3af!important}
+.silent-bar{position:absolute;bottom:7px;left:50%;transform:translateX(-50%);width:52%;height:2px;background:#d0d5dd;border-radius:1px}
+.ph-ipa{font-size:.72rem;color:var(--sub);font-weight:500;letter-spacing:.3px}
+.ph-block.silent .ph-ipa:after{content:' ×';color:var(--muted)}
+.ph-block.playing .ph-chip{animation:pop .22s ease}
+@keyframes pop{0%{transform:scale(1)}45%{transform:scale(1.2)}100%{transform:scale(1)}}
+.c0{background:#eff6ff;border-color:#93c5fd;color:#1d4ed8}
+.c1{background:#f0fdfa;border-color:#5eead4;color:#0f766e}
+.c2{background:#fff7ed;border-color:#fdba74;color:#c2410c}
+.c3{background:#faf5ff;border-color:#c4b5fd;color:#6d28d9}
+.c4{background:#f0fdf4;border-color:#86efac;color:#15803d}
+.c5{background:#fff1f2;border-color:#fda4af;color:#be123c}
+
+/* blend steps */
+#blend-steps{display:flex;flex-direction:column;gap:6px}
+.blend-step{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:var(--r-s);border:1px solid var(--border);cursor:pointer;transition:all .15s;background:var(--bg)}
+.blend-step:hover{border-color:var(--border2);background:var(--surface);box-shadow:var(--shadow-xs)}
+.blend-step.active{border-color:var(--blue);background:var(--blue-light)}
+.bs-num{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.66rem;font-weight:700;flex-shrink:0;color:#fff}
+.bs-letters{font-family:'Lora',serif;font-size:1.15rem;min-width:76px;letter-spacing:1px;color:var(--ink)}
+.bs-ipa{font-size:.84rem;color:var(--sub);flex:1;font-weight:500;letter-spacing:.3px}
+.bs-desc{font-size:.72rem;color:var(--muted);white-space:nowrap}
+.bs-play{font-size:.78rem;color:var(--muted);opacity:0;transition:opacity .15s;margin-left:2px}
+.blend-step:hover .bs-play,.blend-step.active .bs-play{opacity:1;color:var(--blue)}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">
+    Phonics
+    <span class="logo-sub">British English · 自然拼读</span>
+  </div>
+  <div class="nav-right">
+    <button class="nav-btn" onclick="toggleIpa()">
+      音标表 <span class="toggle-arrow" id="ipa-arrow">▾</span>
+    </button>
+    <button class="nav-btn" onclick="toggleKey()" title="API Key 设置">⚙</button>
+  </div>
+</nav>
+
+<!-- Key drawer — hidden by default -->
+<div id="key-drawer">
+  <div class="key-inner">
+    <input type="password" id="api-key-input" placeholder="通义千问 API Key（sk-xxx）" autocomplete="off">
+    <button class="btn-sm" onclick="saveKey()">保存</button>
+    <span id="key-hint"></span>
+  </div>
+</div>
+
+<main>
+
+  <div class="search-wrap">
+    <input type="text" id="word-input" placeholder="输入英文单词…" autocomplete="off" spellcheck="false"
+      onkeydown="if(event.key==='Enter') analyze()">
+    <button id="analyze-btn" onclick="analyze()">分析 ▶</button>
+  </div>
+
+  <div id="error-msg"></div>
+  <div id="loading"><span class="spin"></span>AI 分析中…</div>
+
+  <!-- IPA reference panel -->
+  <div id="ipa-panel">
+    <div class="ipa-inner">
+
+      <div class="ipa-tabs">
+        <button class="ipa-tab active" onclick="switchTab('vowel',this)">元音 Vowels (20)</button>
+        <button class="ipa-tab" onclick="switchTab('cons',this)">辅音 Consonants (28)</button>
+      </div>
+
+      <!-- VOWELS -->
+      <div class="ipa-section active" id="tab-vowel">
+        <div>
+          <div class="ipa-group-title">长元音 Long Vowels <span class="ipa-group-sub">5 sounds</span></div>
+          <div class="ipa-row" id="g-long"></div>
+        </div>
+        <div>
+          <div class="ipa-group-title">短元音 Short Vowels <span class="ipa-group-sub">7 sounds</span></div>
+          <div class="ipa-row" id="g-short"></div>
+        </div>
+        <div>
+          <div class="ipa-group-title">合口双元音 Closing Diphthongs <span class="ipa-group-sub">5 sounds</span></div>
+          <div class="ipa-row" id="g-dclose"></div>
+        </div>
+        <div>
+          <div class="ipa-group-title">集中双元音 Centring Diphthongs <span class="ipa-group-sub">3 sounds</span></div>
+          <div class="ipa-row" id="g-dcentre"></div>
+        </div>
+      </div>
+
+      <!-- CONSONANTS -->
+      <div class="ipa-section" id="tab-cons">
+        <div>
+          <div class="ipa-group-title">爆破音 Plosives <span class="ipa-group-sub">6 sounds · 清/浊配对</span></div>
+          <div class="ipa-row" id="g-plosive"></div>
+        </div>
+        <div>
+          <div class="ipa-group-title">摩擦音 Fricatives <span class="ipa-group-sub">10 sounds</span></div>
+          <div class="ipa-row" id="g-fric"></div>
+        </div>
+        <div>
+          <div class="ipa-group-title">破擦音 Affricates <span class="ipa-group-sub">6 sounds</span></div>
+          <div class="ipa-row" id="g-affix"></div>
+        </div>
+        <div>
+          <div class="ipa-group-title">鼻音 Nasals <span class="ipa-group-sub">3 sounds</span></div>
+          <div class="ipa-row" id="g-nasal"></div>
+        </div>
+        <div>
+          <div class="ipa-group-title">舌侧音 Lateral <span class="ipa-group-sub">1 sound</span></div>
+          <div class="ipa-row" id="g-lateral"></div>
+        </div>
+        <div>
+          <div class="ipa-group-title">半元音 Approximants <span class="ipa-group-sub">2 sounds</span></div>
+          <div class="ipa-row" id="g-approx"></div>
+        </div>
+      </div>
+
+      <div class="ipa-note">💡 语音使用浏览器内置 en-GB 引擎。Mac / iOS 效果最佳；Windows 建议在系统语音设置中安装 Microsoft Libby (en-GB) 以获得更自然的发音。单独发辅音时会有轻微尾音，属正常现象。</div>
+    </div>
+  </div>
+
+  <!-- Result -->
+  <div id="result">
+    <div class="word-header">
+      <div class="wh-main">
+        <span class="w-word" id="rword"></span>
+        <span class="w-ipa" id="ripa"></span>
+        <span class="w-cn" id="rcn"></span>
+      </div>
+      <button id="play-full-btn" onclick="speakFull()">▶ 朗读</button>
+    </div>
+
+    <div class="card">
+      <div class="sec-label">音素点读 — 点击字母块发音</div>
+      <div id="phonemes-row"></div>
+    </div>
+
+    <div class="card">
+      <div class="sec-label">Blending 连读 — 逐步拼合</div>
+      <div id="blend-steps"></div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ── Privacy ──────────────────────────────────────────────────────────────────
+// API key stored ONLY in browser localStorage ('phonics_qw_key').
+// Sent only to https://dashscope.aliyuncs.com (Alibaba DashScope).
+// No hardcoded secrets. Safe to publish on GitHub as a static file.
+// ────────────────────────────────────────────────────────────────────────────
+
+const IPA_DATA = {
+  'g-long':    [{s:'/iː/', e:'see',    h:'seee',    cat:'v-long'},
+                {s:'/ɑː/', e:'car',    h:'caaah',   cat:'v-long'},
+                {s:'/ɔː/', e:'law',    h:'laaw',    cat:'v-long'},
+                {s:'/uː/', e:'too',    h:'tooo',    cat:'v-long'},
+                {s:'/ɜː/', e:'her',    h:'hrrr',    cat:'v-long'}],
+
+  'g-short':   [{s:'/ɪ/',  e:'sit',   h:'sit',     cat:'v-short'},
+                {s:'/æ/',  e:'cat',   h:'cat',     cat:'v-short'},
+                {s:'/ɒ/',  e:'hot',   h:'hot',     cat:'v-short'},
+                {s:'/ʊ/',  e:'put',   h:'put',     cat:'v-short'},
+                {s:'/ʌ/',  e:'cup',   h:'cup',     cat:'v-short'},
+                {s:'/ə/',  e:'ago',   h:'ago',     cat:'v-short'},
+                {s:'/e/',  e:'bed',   h:'bed',     cat:'v-short'}],
+
+  'g-dclose':  [{s:'/aɪ/', e:'my',    h:'my',      cat:'v-close'},
+                {s:'/eɪ/', e:'day',   h:'day',     cat:'v-close'},
+                {s:'/aʊ/', e:'now',   h:'now',     cat:'v-close'},
+                {s:'/əʊ/', e:'go',    h:'go',      cat:'v-close'},
+                {s:'/ɔɪ/', e:'boy',   h:'boy',     cat:'v-close'}],
+
+  'g-dcentre': [{s:'/ɪə/', e:'ear',   h:'ear',     cat:'v-centr'},
+                {s:'/eə/', e:'air',   h:'air',     cat:'v-centr'},
+                {s:'/ʊə/', e:'pure',  h:'pure',    cat:'v-centr'}],
+
+  'g-plosive': [{s:'/p/',  e:'pen',   h:'puh',     cat:'c-plos', voiced:false},
+                {s:'/b/',  e:'bag',   h:'buh',     cat:'c-plos', voiced:true},
+                {s:'/t/',  e:'top',   h:'tuh',     cat:'c-plos', voiced:false},
+                {s:'/d/',  e:'dog',   h:'duh',     cat:'c-plos', voiced:true},
+                {s:'/k/',  e:'cat',   h:'kuh',     cat:'c-plos', voiced:false},
+                {s:'/g/',  e:'get',   h:'guh',     cat:'c-plos', voiced:true}],
+
+  'g-fric':    [{s:'/f/',  e:'fan',   h:'fuh',     cat:'c-fric', voiced:false},
+                {s:'/v/',  e:'van',   h:'vuh',     cat:'c-fric', voiced:true},
+                {s:'/θ/',  e:'thin',  h:'thin',    cat:'c-fric', voiced:false},
+                {s:'/ð/',  e:'the',   h:'the',     cat:'c-fric', voiced:true},
+                {s:'/s/',  e:'sun',   h:'sss',     cat:'c-fric', voiced:false},
+                {s:'/z/',  e:'zoo',   h:'zzz',     cat:'c-fric', voiced:true},
+                {s:'/ʃ/',  e:'she',   h:'shhh',    cat:'c-fric', voiced:false},
+                {s:'/ʒ/',  e:'vision',h:'measure', cat:'c-fric', voiced:true},
+                {s:'/h/',  e:'hat',   h:'huh',     cat:'c-fric', voiced:false},
+                {s:'/r/',  e:'red',   h:'rrred',   cat:'c-fric', voiced:true}],
+
+  'g-affix':   [{s:'/tʃ/', e:'chip',  h:'chuh',    cat:'c-affix', voiced:false},
+                {s:'/dʒ/', e:'jet',   h:'juh',     cat:'c-affix', voiced:true},
+                {s:'/ts/', e:'cats',  h:'bits',    cat:'c-affix', voiced:false},
+                {s:'/dz/', e:'beds',  h:'beds',    cat:'c-affix', voiced:true},
+                {s:'/tr/', e:'tree',  h:'tree',    cat:'c-affix', voiced:false},
+                {s:'/dr/', e:'dry',   h:'dry',     cat:'c-affix', voiced:true}],
+
+  'g-nasal':   [{s:'/m/',  e:'man',   h:'mmm',     cat:'c-nasal', voiced:true},
+                {s:'/n/',  e:'no',    h:'nnn',     cat:'c-nasal', voiced:true},
+                {s:'/ŋ/',  e:'sing',  h:'singing', cat:'c-nasal', voiced:true}],
+
+  'g-lateral': [{s:'/l/',  e:'leg',   h:'lll',     cat:'c-later', voiced:true}],
+
+  'g-approx':  [{s:'/w/',  e:'wet',   h:'www',     cat:'c-later', voiced:true},
+                {s:'/j/',  e:'yes',   h:'yes',     cat:'c-later', voiced:true}],
+};
+
+function buildIPA() {
+  Object.entries(IPA_DATA).forEach(([id, items]) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    items.forEach(item => {
+      const btn = document.createElement('button');
+      btn.className = `ipa-btn ${item.cat}`;
+      let badge = '';
+      if (typeof item.voiced !== 'undefined')
+        badge = `<span class="ipa-badge ${item.voiced?'badge-v':'badge-u'}">${item.voiced?'浊':'清'}</span>`;
+      btn.innerHTML = `<span class="ipa-sym">${item.s}</span><span class="ipa-eg">${item.e}</span>${badge}`;
+      btn.onclick = () => { btn.classList.add('playing'); speakText(item.h, 0.75, ()=>btn.classList.remove('playing')); };
+      el.appendChild(btn);
+    });
+  });
+}
+
+function switchTab(name, el) {
+  document.querySelectorAll('.ipa-tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.ipa-section').forEach(s=>s.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('tab-'+name).classList.add('active');
+}
+
+let ipaOpen=false;
+function toggleIpa(){
+  ipaOpen=!ipaOpen;
+  document.getElementById('ipa-panel').classList.toggle('open',ipaOpen);
+  document.getElementById('ipa-arrow').classList.toggle('open',ipaOpen);
+}
+
+let keyOpen=false;
+function toggleKey(){
+  keyOpen=!keyOpen;
+  document.getElementById('key-drawer').classList.toggle('open',keyOpen);
+  if(keyOpen) setTimeout(()=>document.getElementById('api-key-input').focus(),100);
+}
+
+// API key — localStorage only, never hardcoded
+function saveKey(){
+  const k=document.getElementById('api-key-input').value.trim();
+  if(!k) return;
+  localStorage.setItem('phonics_qw_key',k);
+  hint('✓ 已保存');
+  setTimeout(toggleKey,800);
+}
+function loadKey(){
+  const k=localStorage.getItem('phonics_qw_key');
+  if(k){document.getElementById('api-key-input').value=k; hint('✓ 已加载');}
+}
+function hint(msg){
+  document.getElementById('key-hint').textContent=msg;
+  setTimeout(()=>document.getElementById('key-hint').textContent='',2500);
+}
+
+// Analyze
+let wordData=null;
+const CC=['c0','c1','c2','c3','c4','c5'];
+const DC=['#2563eb','#0d9488','#b45309','#6d28d9','#15803d','#be185d'];
+
+async function analyze(){
+  const word=document.getElementById('word-input').value.trim().toLowerCase();
+  if(!word) return;
+  const key=localStorage.getItem('phonics_qw_key');
+  if(!key){if(!keyOpen)toggleKey(); showErr('请先填写通义千问 API Key（右上角 ⚙）'); return;}
+
+  document.getElementById('analyze-btn').disabled=true;
+  document.getElementById('loading').style.display='block';
+  document.getElementById('result').style.display='none';
+  document.getElementById('error-msg').style.display='none';
+
+  const prompt=`你是英式英语(British RP)自然拼读专家。分析单词"${word}"，只返回JSON，不加任何多余文字或markdown代码块。
+
+{
+  "word": "${word}",
+  "ipa_full": "完整英式IPA，如/kæt/",
+  "meaning_cn": "简洁中文释义，如：n. 猫",
+  "phonemes": [
+    {"letters":"字母或字母组合","ipa":"IPA音素如/k/","sound_hint":"供Web Speech API英式TTS朗读的近似英文拼写","silent":false}
+  ],
+  "blend_steps": [
+    {"letters":"c","ipa":"/k/","desc":"第 1 音"},
+    {"letters":"ca","ipa":"/kæ/","desc":"前两音融合"},
+    {"letters":"cat","ipa":"/kæt/","desc":"完整单词"}
+  ]
+}
+
+规则：silent=true表示该字母不发音（如knife的k）；blend_steps逐步叠加，最后一步是完整单词。`;
+
+  try{
+    const res=await fetch('https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
+      body:JSON.stringify({model:'qwen-plus',messages:[{role:'user',content:prompt}],temperature:0.1,max_tokens:1000})
+    });
+    if(!res.ok){const e=await res.json().catch(()=>({})); throw new Error(e.error?.message||'HTTP '+res.status);}
+    const resp=await res.json();
+    const raw=resp.choices?.[0]?.message?.content||'';
+    wordData=JSON.parse(raw.replace(/^```[\w]*\n?/,'').replace(/```$/,'').trim());
+    renderResult(wordData);
+  }catch(e){
+    showErr('分析失败：'+e.message);
+  }finally{
+    document.getElementById('analyze-btn').disabled=false;
+    document.getElementById('loading').style.display='none';
+  }
+}
+
+function renderResult(d){
+  document.getElementById('rword').textContent=d.word;
+  document.getElementById('ripa').textContent=d.ipa_full;
+  document.getElementById('rcn').textContent=d.meaning_cn||'';
+
+  const row=document.getElementById('phonemes-row');
+  row.innerHTML='';
+  d.phonemes.forEach((p,i)=>{
+    const div=document.createElement('div');
+    div.className='ph-block'+(p.silent?' silent':'');
+    div.innerHTML=`<div class="ph-chip ${p.silent?'':CC[i%CC.length]}">${p.letters}${p.silent?'<div class="silent-bar"></div>':''}</div><div class="ph-ipa">${p.silent?'silent':p.ipa}</div>`;
+    if(!p.silent) div.onclick=()=>{div.classList.add('playing'); speakText(p.sound_hint||p.ipa.replace(/[\/\[\]]/g,''),0.72,()=>div.classList.remove('playing'));};
+    row.appendChild(div);
+  });
+
+  const steps=document.getElementById('blend-steps');
+  steps.innerHTML='';
+  d.blend_steps.forEach((s,i)=>{
+    const div=document.createElement('div');
+    div.className='blend-step';
+    div.innerHTML=`<div class="bs-num" style="background:${DC[i%DC.length]}">${i+1}</div><div class="bs-letters">${s.letters}</div><div class="bs-ipa">${s.ipa}</div><div class="bs-desc">${s.desc}</div><div class="bs-play">▶</div>`;
+    div.onclick=()=>{document.querySelectorAll('.blend-step').forEach(x=>x.classList.remove('active')); div.classList.add('active'); speakText(s.letters,0.75);};
+    steps.appendChild(div);
+  });
+
+  document.getElementById('result').style.display='flex';
+  setTimeout(()=>document.getElementById('result').scrollIntoView({behavior:'smooth',block:'start'}),50);
+}
+
+// Speech
+function getVoice(){
+  const vs=speechSynthesis.getVoices();
+  return vs.find(v=>v.lang==='en-GB'&&v.localService)||vs.find(v=>v.lang==='en-GB')||vs.find(v=>v.lang.startsWith('en-'))||null;
+}
+function speakText(text,rate=0.85,onDone){
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);
+  u.lang='en-GB'; u.rate=rate; u.pitch=1.0;
+  const v=getVoice(); if(v) u.voice=v;
+  if(onDone) u.onend=onDone;
+  speechSynthesis.speak(u);
+}
+function speakFull(){
+  if(!wordData) return;
+  const btn=document.getElementById('play-full-btn');
+  btn.classList.add('playing');
+  speakText(wordData.word,0.82,()=>btn.classList.remove('playing'));
+}
+function showErr(msg){
+  const el=document.getElementById('error-msg');
+  el.textContent=msg; el.style.display='block';
+  document.getElementById('loading').style.display='none';
+}
+
+buildIPA();
+loadKey();
+speechSynthesis.getVoices();
+speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices();
+</script>
+</body>
+</html>
